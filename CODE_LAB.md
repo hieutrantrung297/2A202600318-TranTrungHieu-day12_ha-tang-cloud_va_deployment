@@ -299,6 +299,19 @@ cd ../render
 
 **Nhiệm vụ:** So sánh `render.yaml` với `railway.toml`. Khác nhau gì?
 
+| | `railway.toml` | `render.yaml` |
+|---|---|---|
+| **Format** | TOML | YAML |
+| **Scope** | 1 service duy nhất | Toàn bộ infrastructure (web + redis cùng 1 file) |
+| **Build** | `builder = "NIXPACKS"` — tự detect | `buildCommand` — khai báo tường minh |
+| **Start** | `startCommand` trong `[deploy]` | `startCommand` trực tiếp trong service |
+| **Health check** | `healthcheckPath` + `healthcheckTimeout` | `healthCheckPath` (không có timeout) |
+| **Env vars** | Set qua CLI/Dashboard, không trong file | Khai báo trong file: `sync: false`, `generateValue: true` |
+| **Restart** | `restartPolicyType = "ON_FAILURE"` | Tự động, không cần config |
+| **Add-on (Redis)** | Service riêng, config riêng | Cùng file, `type: redis` |
+
+**Điểm khác biệt quan trọng nhất:** `render.yaml` là Blueprint — 1 file quản lý cả stack (web + redis), giống `docker-compose.yml`. `railway.toml` chỉ config 1 service — Redis là add-on riêng trên Dashboard.
+
 ###  Exercise 3.3: (Optional) GCP Cloud Run (15 phút)
 
 ```bash
@@ -317,6 +330,7 @@ cd ../production-cloud-run
 - [ ] Biết cách xem logs
 
 ---
+
 
 ## Part 4: API Security (40 phút)
 
@@ -350,10 +364,8 @@ curl http://localhost:8000/ask -X POST \
   -d '{"question": "Hello"}'
 
 #  Có key
-curl http://localhost:8000/ask -X POST \
-  -H "X-API-Key: secret-key-123" \
-  -H "Content-Type: application/json" \
-  -d '{"question": "Hello"}'
+curl "http://localhost:8000/ask?question=Hello" -X POST \
+  -H "X-API-Key: demo-key-change-in-production"
 ```
 
 ###  Exercise 4.2: JWT authentication (Advanced)
@@ -368,9 +380,9 @@ cd ../production
 ```bash
 python app.py
 
-curl http://localhost:8000/token -X POST \
+curl http://localhost:8000/auth/token -X POST \
   -H "Content-Type: application/json" \
-  -d '{"username": "admin", "password": "secret"}'
+  -d '{"username": "student", "password": "demo123"}'
 ```
 
 3. Dùng token để gọi API:
@@ -540,12 +552,8 @@ python app.py &
 PID=$!
 
 # Gửi request
-curl http://localhost:8000/ask -X POST \
-  -H "Content-Type: application/json" \
-  -d '{"question": "Long task"}' &
+curl "http://localhost:8000/ask?question=Long+task" -X POST & kill -TERM $PID
 
-# Ngay lập tức kill
-kill -TERM $PID
 
 # Quan sát: Request có hoàn thành không?
 ```
@@ -597,7 +605,7 @@ Test:
 ```bash
 # Gọi 10 requests
 for i in {1..10}; do
-  curl http://localhost/ask -X POST \
+  curl http://localhost:8080/ask -X POST \
     -H "Content-Type: application/json" \
     -d '{"question": "Request '$i'"}'
 done
