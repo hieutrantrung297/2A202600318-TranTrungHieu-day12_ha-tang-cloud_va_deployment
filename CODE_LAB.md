@@ -87,9 +87,7 @@ python app.py
 
 Test:
 ```bash
-curl http://localhost:8000/ask -X POST \
-  -H "Content-Type: application/json" \
-  -d '{"question": "Hello"}'
+curl -X POST "http://localhost:8000/ask?question=Hello"
 ```
 
 **Quan sát:** Nó chạy! Nhưng có production-ready không?
@@ -107,10 +105,10 @@ python app.py
 
 | Feature | Basic | Advanced | Tại sao quan trọng? |
 |---------|-------|----------|---------------------|
-| Config | Hardcode | Env vars | ... |
-| Health check |  |  | ... |
-| Logging | print() | JSON | ... |
-| Shutdown | Đột ngột | Graceful | ... |
+| Config | Hardcode (OPENAI_API_KEY = "sk-...") | Env vars qua settings (Pydantic) | Tránh lộ secret khi push GitHub; dễ thay đổi theo môi trường mà không sửa code |
+| Health check | Không có | /health (liveness) + /ready (readiness) | Platform (Railway/K8s) cần endpoint này để biết container còn sống và có restart khi crash không |
+| Logging | print() — log cả secret ra stdout | Structured JSON (logging module), không log secret | JSON dễ parse bởi log aggregator (Datadog, Loki); không lộ API key trong log |
+| Shutdown | Đột ngột — process tắt ngay | Graceful — xử lý SIGTERM, chờ request hiện tại xong | Tránh mất request đang xử lý dở khi platform deploy bản mới hoặc scale down |
 
 ###  Checkpoint 1
 
@@ -143,27 +141,26 @@ cd ../../02-docker/develop
 
 **Nhiệm vụ:** Đọc `Dockerfile` và trả lời:
 
-1. Base image là gì?
-2. Working directory là gì?
-3. Tại sao COPY requirements.txt trước?
-4. CMD vs ENTRYPOINT khác nhau thế nào?
+1. Base image là gì? (python:3.11)
+2. Working directory là gì? (/app)
+3. Tại sao COPY requirements.txt trước? (Docker layer cache)
+4. CMD vs ENTRYPOINT khác nhau thế nào? (CMD là default command, ENTRYPOINT là command được thực thi khi container start)
 
 ###  Exercise 2.2: Build và run
 
 ```bash
 # Build image
-docker build -f 02-docker/develop/Dockerfile -t my-agent:develop .
+scp -r ../../01-localhost-vs-production/develop/utils .
+docker build -f Dockerfile -t my-agent:develop .
 
 # Run container
 docker run -p 8000:8000 my-agent:develop
 
 # Test
-curl http://localhost:8000/ask -X POST \
-  -H "Content-Type: application/json" \
-  -d '{"question": "What is Docker?"}'
+curl -X POST "http://localhost:8000/ask?question=WhatisDocker?"
 ```
 
-**Quan sát:** Image size là bao nhiêu?
+**Quan sát:** Image size là bao nhiêu? (424MB)
 ```bash
 docker images my-agent:develop
 ```
@@ -190,6 +187,7 @@ docker images | grep my-agent
 **Nhiệm vụ:** Đọc `docker-compose.yml` và vẽ architecture diagram.
 
 ```bash
+scp ../../01-localhost-vs-production/production/.env .env.local
 docker compose up
 ```
 
@@ -275,12 +273,12 @@ railway domain
 Test:
 ```bash
 # Health check
-curl http://student-agent-domain/health
+curl http://xxx.railway.app/health
 
 # Agent endpoint
-curl http://studen-agent-domain/ask -X POST \
+curl http://xxx.railway.app/ask -X POST \
   -H "Content-Type: application/json" \
-  -d '{"question": ""}'
+  -d '{"question": "What is docker"}'
 ```
 
 ###  Exercise 3.2: Deploy Render (15 phút)
